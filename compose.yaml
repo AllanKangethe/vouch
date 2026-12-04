@@ -1,0 +1,28 @@
+name: vouch
+
+services:
+  api:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    env_file:
+      - .env
+    depends_on:
+    - db
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    volumes:
+      - ./app:/app/app
+    restart: unless-stopped
+
+  db:
+    image: pgvector/pgvector:0.8.7-pg19-trixie
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - postgresdata:/var/lib/postgresql
+    restart: unless-stopped
+
+volumes:
+  postgresdata:
