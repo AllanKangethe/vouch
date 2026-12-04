@@ -1,0 +1,50 @@
+# Source documents for Vouch.
+# Only files listed here are ingested.
+#
+# page_offset: PDF page number minus printed page number.
+#   printed_page = pdf_page - page_offset
+#   If the result is <= 0, the page is unnumbered front matter.
+#
+# TODO (Allan): fill in every `retrieved` and `url` with the real values.
+
+documents:
+  - file: sead4.pdf
+    name: "SEAD 4: National Security Adjudicative Guidelines"
+    version: "Effective 08 June 2017"
+    retrieved: "12-03-2026"
+    url: "https://archive.dni.gov/files/NCSC/documents/Regulations/SEAD-4-Adjudicative-Guidelines-U.pdf"
+    # Assumed 0 (PDF page labels run 1, 2, 3...). Spot-check one page.
+    page_offset: 0
+
+  - file: sead3.pdf
+    name: "SEAD 3: Reporting Requirements for Personnel with Access to Classified Information or Who Hold a Sensitive Position"
+    version: "Effective 12 June 2017"
+    retrieved: "12-03-2026"
+    url: "https://archive.dni.gov/files/NCSC/documents/Regulations/SEAD-3-Reporting-U.pdf"
+    # Assumed 0 (PDF page labels run 1, 2, 3...). Spot-check one page.
+    page_offset: 0
+
+  - file: sf86.pdf
+    name: "SF-86: Questionnaire for National Security Positions"
+    version: "Revised November 2016"
+    retrieved: "12-03-2026"
+    url: "https://www.opm.gov/forms/pdf_fill/sf86.pdf"
+    # First 3 PDF pages are unnumbered (cover/instructions),
+    # so PDF page 4 = printed "Page 1". Verified at PDF pages 6, 69, 101, 131.
+    page_offset: 3
+
+  - file: sf86-guide.pdf
+    name: "Completing Your Investigation Request in e-QIP: Guide for the Standard Form (SF) 86"
+    version: "July 2018"
+    retrieved: "12-03-2026"
+    url: "https://www.dcsa.mil/Portals/128/Documents/pv/mbi/standard-form-sf-86-guide-for-applicants.pdf"
+    # Verified 0 at PDF page 23 (printed "23").
+    page_offset: 0
+
+  - file: adr.pdf
+    name: "Adjudicative Desk Reference (DoD PERSEREC)"
+    version: "Version 4, March 2014"
+    retrieved: "12-03-2026"
+    url: "https://www.nationalinsiderthreatsig.org/itrmresources/DoD%20PERSEREC%20Adjudicative%20Desk%20Reference-%20Version%204%20-%20March%202014.pdf"
+    # Verified 0 at PDF page 101 (printed "101"). Encrypted: needs `cryptography`.
+    page_offset: 0
