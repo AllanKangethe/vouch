@@ -24,5 +24,24 @@ services:
       - postgresdata:/var/lib/postgresql
     restart: unless-stopped
 
+  ingest:
+    build: .
+    env_file: .env
+    command: python -m app.ingest
+    profiles: ["ingest"]
+    volumes:
+      - ./app:/app/app
+      - ./files:/app/files:ro
+    depends_on:
+      - db
+  ollama:
+    image: ollama/ollama:0.40.21
+    ports:
+      - "127.0.0.1:11434:11434"
+    restart: unless-stopped
+    volumes:
+      - ollamadata:/root/.ollama
+
 volumes:
   postgresdata:
+  ollamadata:
