@@ -6,3 +6,6 @@ PyYAML==6.0.4
 langchain-text-splitters==1.2.0
 langchain-core==1.9.1
 langchain-ollama==1.2.0
+psycopg[binary]==3.3.9
+pgvector==0.5.1
+numpy==2.5.5
