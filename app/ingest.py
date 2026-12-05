@@ -2,6 +2,8 @@ import yaml
 from pypdf import PdfReader
 from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
+from langchain_ollama import OllamaEmbeddings
+import os
 
 def process_documents(sources):
 
@@ -53,8 +55,28 @@ def chunk_pages_text(pages):
     return chunks
 
 def embedding(chunks):
+    items = []
 
-        
+    # Create embeddings for the chunks using OllamaEmbeddings
+    embedder = OllamaEmbeddings(
+        model=os.environ["OLLAMA_EMBED_MODEL"],
+        base_url=os.environ["OLLAMA_BASE_URL"]
+    )
+
+    DOC_PREFIX = "search_document: "
+    texts = [DOC_PREFIX + chunk.page_content for chunk in chunks]
+    vectors = embedder.embed_documents(texts)
+
+    for chunk, vector in zip(chunks, vectors):
+        items.append({
+            "text": chunk.page_content,
+            "metadata": chunk.metadata,
+            "embedding": vector
+        })
+
+    print(f"Embedded {len(items)} chunks, vector size {len(vectors[0])}")
+    return items
+
 if __name__ == "__main__":
     # Read the sources.yaml file 
     with open("files/sources.yaml", "r", encoding="utf-8") as f:
