@@ -1,5 +1,7 @@
 name: vouch
-
+networks:
+  default:
+    name: vouch-net
 services:
   api:
     build: .
