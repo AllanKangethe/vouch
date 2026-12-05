@@ -34,6 +34,7 @@ services:
       - ./files:/app/files:ro
     depends_on:
       - db
+      - ollama
   ollama:
     image: ollama/ollama:0.40.21
     ports:
