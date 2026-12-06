@@ -4,6 +4,10 @@ from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_ollama import OllamaEmbeddings
 import os
+import hashlib
+import psycopg
+from pgvector.psycopg import register_vector
+import numpy as np
 
 def process_documents(sources):
 
@@ -76,9 +80,115 @@ def embedding(chunks):
     print(f"Embedded {len(embedded_chunks)} chunks, vector size {len(vectors[0])}")
     return embedded_chunks
 
-def store(embedded_chunks):
-    pass # Finish storing in db
+def store(embedded_chunks, sources):
+    # Create connection to PostgreSQL database
+    conninfo = (
+        f"host={os.environ['POSTGRES_HOST']} "
+        f"port={os.environ['POSTGRES_PORT']} "
+        f"dbname={os.environ['POSTGRES_DB']} "
+        f"user={os.environ['POSTGRES_USER']} "
+        f"password={os.environ['POSTGRES_PASSWORD']}"
+    )
 
+    # Create chunk table if it doesn't exist
+    with psycopg.connect(conninfo) as conn:
+        conn.execute("CREATE EXTENSION IF NOT EXISTS vector")
+        register_vector(conn) 
+        
+        with conn.cursor() as cur:
+            print("Creating documents table if it doesn't exist...")
+            cur.execute("""
+            CREATE TABLE IF NOT EXISTS documents (
+                file text PRIMARY KEY NOT NULL,
+                name text NOT NULL,
+                version text NOT NULL,
+                url text,
+                retrieved date,
+                ingested_at timestamptz NOT NULL DEFAULT now())
+            """)
+            
+            print("Creating chunks table if it doesn't exist...")
+            cur.execute("""
+            CREATE TABLE IF NOT EXISTS chunks (
+                id text PRIMARY KEY NOT NULL,
+                document_file text NOT NULL REFERENCES documents(file),
+                pdf_page int NOT NULL,
+                printed_page int,
+                start_index int NOT NULL,
+                text text NOT NULL,
+                embedding vector(768) NOT NULL)
+            """)
+
+            
+
+        with conn.transaction():
+            with conn.cursor() as cur:
+                # Insert documents into the database
+                for source in sources["documents"]:
+                    cur.execute("""
+                    INSERT INTO documents (
+                    file, 
+                    name,
+                    version,
+                    url,
+                    retrieved
+                    ) VALUES (%s, %s, %s, %s, %s) ON CONFLICT (file) DO UPDATE SET
+                    name = EXCLUDED.name,
+                    version = EXCLUDED.version,
+                    url = EXCLUDED.url,
+                    retrieved = EXCLUDED.retrieved, 
+                    ingested_at = now()
+                    """,
+                    (source['file'], 
+                    source['name'],
+                    source['version'],
+                    source['url'],
+                    source['retrieved']))
+
+                    cur.execute(
+                        "DELETE FROM chunks WHERE document_file = %s",
+                        (source['file'],),
+                        )
+                    
+                    
+
+
+                    # Insert chunks into the database
+                    for chunk in embedded_chunks:
+                        metadata = chunk["metadata"]
+                        if metadata['source_file'] != source['file']:
+                            continue # Skip chunks that don't belong to the current document
+                
+                        # Create unique identifier for each chunk
+                        identifier = (f"{metadata['source_file']}|" 
+                        f"{metadata['version']}|"
+                        f"{metadata['pdf_page']}|"
+                        f"{metadata['start_index']}")
+                
+                        digest = hashlib.sha256(identifier.encode()).hexdigest()
+
+                        # Insert the chunk into the database
+                        cur.execute("""
+                        INSERT INTO chunks (
+                        id, 
+                        document_file,
+                        pdf_page,
+                        printed_page,
+                        start_index,
+                        text,
+                        embedding
+                        ) VALUES (%s, %s, %s, %s, %s, %s, %s)
+                        """,
+                        (digest, 
+                        metadata['source_file'],
+                        metadata['pdf_page'],
+                        metadata['printed_page'],
+                        metadata['start_index'],
+                        chunk['text'],
+                        np.array(chunk['embedding']) ))
+    print(f"Stored {len(sources['documents'])} documents in the database.")
+    print(f"Stored {len(embedded_chunks)} chunks in the database.")
+                    
 if __name__ == "__main__":
     # Read the sources.yaml file 
     with open("files/sources.yaml", "r", encoding="utf-8") as f:
@@ -91,4 +201,5 @@ if __name__ == "__main__":
     print("\n------------------- Starting Embedding ----------------")
     embedded_chunks = embedding(chunks)
     print("\n------------------- Storing Embedding -----------------")
-    store(embedded_chunks)
+    store(embedded_chunks, sources)
+    print("\n------------------- Ingest Completed ------------------")
