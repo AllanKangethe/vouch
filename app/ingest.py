@@ -5,9 +5,10 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_ollama import OllamaEmbeddings
 import os
 import hashlib
-import psycopg
 from pgvector.psycopg import register_vector
 import numpy as np
+from app.db import get_connection
+
 
 def process_documents(sources):
 
@@ -81,17 +82,9 @@ def embedding(chunks):
     return embedded_chunks
 
 def store(embedded_chunks, sources):
-    # Create connection to PostgreSQL database
-    conninfo = (
-        f"host={os.environ['POSTGRES_HOST']} "
-        f"port={os.environ['POSTGRES_PORT']} "
-        f"dbname={os.environ['POSTGRES_DB']} "
-        f"user={os.environ['POSTGRES_USER']} "
-        f"password={os.environ['POSTGRES_PASSWORD']}"
-    )
 
     # Create chunk table if it doesn't exist
-    with psycopg.connect(conninfo) as conn:
+    with get_connection() as conn:
         conn.execute("CREATE EXTENSION IF NOT EXISTS vector")
         register_vector(conn) 
         
