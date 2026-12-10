@@ -13,7 +13,3 @@ def get_embedder():
 def embed_query(question):
     embedder = get_embedder()
     return embedder.embed_query(QUERY_PREFIX + question)
-
-
-if __name__ == "__main__":
-    print(len(embed_query("what is the time?")))
