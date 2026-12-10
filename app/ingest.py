@@ -2,13 +2,12 @@ import yaml
 from pypdf import PdfReader
 from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain_ollama import OllamaEmbeddings
-import os
 import hashlib
 from pgvector.psycopg import register_vector
 import numpy as np
 from app.db import get_connection
 from app.llm.embeddings import get_embedder, DOCUMENT_PREFIX
+import time
 
 def process_documents(sources):
 
@@ -17,7 +16,7 @@ def process_documents(sources):
     for source in sources["documents"]:
         filepath = f"files/{source['file']}"
         
-        print(f"Processing {filepath} ...")
+        print(f"\tProcessing {filepath} ...")
         reader = PdfReader(filepath)
 
         skipped = 0 # Skipped page counter
@@ -45,17 +44,17 @@ def process_documents(sources):
             )
             
             pages.append(page_doc)
-        print(f"Completed processing {filepath}. Total pages processed: {len(reader.pages) - skipped}")
+        print(f"\tCompleted processing {filepath}. Total pages processed: {len(reader.pages) - skipped}")
 
     return pages
 
 # Chunk the text of pages into smaller pieces for embedding
 def chunk_pages_text(pages):
-    print(f"Total pages to chunk: {len(pages)}")
+    print(f"\tTotal pages to chunk: {len(pages)}")
     text_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200, add_start_index=True)
     chunks = text_splitter.split_documents(pages)
 
-    print(f"Divided into {len(chunks)} chunks")
+    print(f"\tDivided into {len(chunks)} chunks")
     return chunks
 
 def embedding(chunks):
@@ -63,7 +62,7 @@ def embedding(chunks):
 
     # Create embeddings for the chunks using OllamaEmbeddings
     embedder = get_embedder()
-    
+
     texts = [DOCUMENT_PREFIX + chunk.page_content for chunk in chunks]
     vectors = embedder.embed_documents(texts)
 
@@ -74,7 +73,7 @@ def embedding(chunks):
             "embedding": vector
         })
 
-    print(f"Embedded {len(embedded_chunks)} chunks, vector size {len(vectors[0])}")
+    print(f"\tEmbedded {len(embedded_chunks)} chunks, vector size {len(vectors[0])}")
     return embedded_chunks
 
 def store(embedded_chunks, sources):
@@ -85,7 +84,7 @@ def store(embedded_chunks, sources):
         register_vector(conn) 
         
         with conn.cursor() as cur:
-            print("Creating documents table if it doesn't exist...")
+            print("\tCreating documents table if it doesn't exist...")
             cur.execute("""
             CREATE TABLE IF NOT EXISTS documents (
                 file text PRIMARY KEY NOT NULL,
@@ -96,7 +95,7 @@ def store(embedded_chunks, sources):
                 ingested_at timestamptz NOT NULL DEFAULT now())
             """)
             
-            print("Creating chunks table if it doesn't exist...")
+            print("\tCreating chunks table if it doesn't exist...")
             cur.execute("""
             CREATE TABLE IF NOT EXISTS chunks (
                 id text PRIMARY KEY NOT NULL,
@@ -175,20 +174,25 @@ def store(embedded_chunks, sources):
                         metadata['start_index'],
                         chunk['text'],
                         np.array(chunk['embedding']) ))
-    print(f"Stored {len(sources['documents'])} documents in the database.")
-    print(f"Stored {len(embedded_chunks)} chunks in the database.")
+    print(f"\tStored {len(sources['documents'])} documents in the database.")
+    print(f"\tStored {len(embedded_chunks)} chunks in the database.")
                     
 if __name__ == "__main__":
     # Read the sources.yaml file 
     with open("files/sources.yaml", "r", encoding="utf-8") as f:
         sources = yaml.safe_load(f)
-    
-    print("\n-------------- Starting Document Processing -----------")
+
+    print("\n******************* Ingest Starting *******************")
+    start = time.perf_counter()
+    print("\n\t-------------- Starting Document Processing -----------")
     pages = process_documents(sources)
-    print("\n----------------- Starting Page Chunking --------------")
+    print("\n\t----------------- Starting Page Chunking --------------")
     chunks =chunk_pages_text(pages)
-    print("\n------------------- Starting Embedding ----------------")
+    print("\n\t------------------- Starting Embedding ----------------")
     embedded_chunks = embedding(chunks)
-    print("\n------------------- Storing Embedding -----------------")
+    print("\n\t------------------- Storing Embedding -----------------")
     store(embedded_chunks, sources)
-    print("\n------------------- Ingest Completed ------------------")
+    elapsed = time.perf_counter() - start
+    print("\n****************** Ingest Completed *******************")
+    print(f"\tTook {elapsed:.2f} seconds")
+
