@@ -8,7 +8,7 @@ import hashlib
 from pgvector.psycopg import register_vector
 import numpy as np
 from app.db import get_connection
-
+from app.llm.embeddings import get_embedder, DOCUMENT_PREFIX
 
 def process_documents(sources):
 
@@ -62,13 +62,9 @@ def embedding(chunks):
     embedded_chunks = []
 
     # Create embeddings for the chunks using OllamaEmbeddings
-    embedder = OllamaEmbeddings(
-        model=os.environ["OLLAMA_EMBED_MODEL"],
-        base_url=os.environ["OLLAMA_BASE_URL"]
-    )
-
-    DOC_PREFIX = "search_document: "
-    texts = [DOC_PREFIX + chunk.page_content for chunk in chunks]
+    embedder = get_embedder()
+    
+    texts = [DOCUMENT_PREFIX + chunk.page_content for chunk in chunks]
     vectors = embedder.embed_documents(texts)
 
     for chunk, vector in zip(chunks, vectors):
